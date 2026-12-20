@@ -37,7 +37,7 @@ class TestCapabilities(unittest.TestCase):
             route.next_step(None, grouped([task()], "rerun"))
         for mode, state in (("new", "待打"), ("rerun", "无代理"), ("rerun", "代理失误")):
             items = grouped([task(state)], mode)
-            self.assertIn("交接", route.next_step("B", items))
+            self.assertIn("copilot.py", route.next_step("B", items))
             self.assertIn("预览", route.next_step("A", items))
 
     def test_unavailable_control_stops_before_planning(self):

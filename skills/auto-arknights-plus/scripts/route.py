@@ -14,9 +14,13 @@ def route(view=False, desktop=False, adb=False):
     return None
 
 
-def next_step(lane, groups):
+def next_step(lane, groups, trial=False):
     if lane not in ("A", "B"):
         raise ValueError("没有可用的游戏操作路线")
+    job = ("先用 copilot.py 预检单关，再核实可编辑编队" if lane == "B"
+           else "核对作业、难度及 MAA 预览")
+    if trial:
+        return "单关试抄，先确认目标和消耗，关闭旧代理。" + job
     if groups is None:
         return "未核本期清单，不开战"
     if not groups["先试代理"] and not groups["找作业"]:
@@ -25,13 +29,12 @@ def next_step(lane, groups):
         return "无通关缺项，不试关、不刷次数，领奖状态另核"
     if groups["先试代理"]:
         return "复核未完成普通关、代理勾选×1、消耗和锁定编队"
-    if lane == "B":
-        return "无可试旧代理，仅列作业，交接 MAA 导入"
-    return "核对作业、难度及 MAA 预览"
+    return job
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument("--trial", action="store_true", help="用户明确要单关试抄，与活动清单分开")
     p.add_argument("--view", action="store_true", help="助手能实际辨认当前画面")
     p.add_argument("--desktop", action="store_true", help="能控制 Windows 上的 MAA 和模拟器界面")
     p.add_argument("--adb", action="store_true", help="具备本机目标设备截图和触控通道")
@@ -39,6 +42,8 @@ def main():
     p.add_argument("--mode", choices=("new", "rerun"))
     p.add_argument("--proxy", choices=("first", "skip"))
     args = p.parse_args()
+    if args.trial and (args.tasks or args.mode or args.proxy):
+        p.error("单关试抄不使用活动队列或旧代理")
     if bool(args.tasks) != bool(args.mode):
         p.error("--tasks 与 --mode 必须一起提供")
     lane = route(args.view, args.desktop, args.adb)
@@ -49,7 +54,7 @@ def main():
     if args.tasks:
         proxy = args.proxy or (load(location()) or {}).get("proxy", "first")
         groups = grouped(read_rows(args.tasks), args.mode, proxy_first=proxy == "first")
-    print(lane, next_step(lane, groups))
+    print(lane, next_step(lane, groups, args.trial))
 
 
 if __name__ == "__main__":

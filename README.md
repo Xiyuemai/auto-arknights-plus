@@ -24,7 +24,7 @@
 
 ## 安装
 
-1. 准备本机 Codex、PowerShell 和 Python 3.10 或更高版本。用 `python --version` 检查版本。控制 MAA 窗口需要桌面工具。只有 ADB 和读图工具时可以核对任务和运行已有代理。
+1. 准备本机 Codex、PowerShell 和 Python 3.10 或更高版本。用 `python --version` 检查版本。控制 MAA 窗口需要桌面工具。有 ADB 和读图工具时可运行旧代理，若本机 MAA 包含 Python 接口还可直接执行单关作业。
 2. [下载仓库](https://github.com/Xiyuemai/auto-arknights-plus/archive/refs/heads/main.zip)并解压。打开能看到 `README.md`、`skills` 和 `tests` 的那层文件夹。建议先查看 [Skill 指令](skills/auto-arknights-plus/SKILL.md)和[脚本](skills/auto-arknights-plus/scripts)。
 3. 在该文件夹打开 PowerShell，复制并执行下面的代码。它只复制 Skill 到[当前用户的技能目录](https://developers.openai.com/codex/skills/)，遇到同名目录会停止。
 
@@ -62,7 +62,7 @@ WorkBuddy 用户的一次测试使用了 `~/.workbuddy/skills/auto-arknights-plu
 | 实际可用工具 | 可以执行 | 边界 |
 | --- | --- | --- |
 | A　能看图并操作 Windows 上的 MAA 和模拟器 | 任务核对、干员识别、代理、MAA 作业和领奖 | 需核实账号、任务和授权 |
-| B　ADB 触控和客户端读图，例如一次 WorkBuddy + DeepSeek 测试 | [导航、核对任务、使用已有代理](skills/auto-arknights-plus/references/navigation.md)、查询作业和核实结算 | 当前 Skill 通过 MAA 窗口导入作业，未集成 MaaCore 直连执行，B 路线会留下候选编号 |
+| B　ADB 触控和客户端读图，例如一次 WorkBuddy + DeepSeek 测试 | [导航、核对任务、使用已有代理](skills/auto-arknights-plus/references/navigation.md)、查作业、执行单关、核实结算 | [MaaCore 单关作业](skills/auto-arknights-plus/references/copilot.md)需要本机核心及随附的 Python 接口，缺失时保留候选编号 |
 
 以上为目录和调用方式的兼容性说明。尚未在 Claude Code、Gemini CLI 中实测全流程。只读规划需要本机文件和 Python，查作业还需要 MAA 资源和网络。实际操作需使用目标 Windows 主机的相应工具。仅能在远端沙箱执行命令的助手无法直接控制本机模拟器。
 
@@ -93,13 +93,20 @@ WorkBuddy 用户的一次测试使用了 `~/.workbuddy/skills/auto-arknights-plu
 | --- | --- | --- |
 | 活动清单 | Codex 对照任务页整理[清单](skills/auto-arknights-plus/references/tasks.csv)，脚本区分已完成、待解锁、代理和作业 | 单独运行计划脚本不会开战。复刻进度以本期任务页为准 |
 | 找作业 | 查询 [PRTS Plus](https://prts.plus/)，在本机比对精英阶段、等级、三技能解锁条件和替代组 | 专精、模组、助战和作者说明仍需核对。匹配成功不保证通关 |
-| 抄作业 | Codex 操作 MAA 导入作业，核对难度、编队和实际结算。失败后记录原因，改试其他方案 | 需要桌面控制和当期地图资源。没有合适方案、可用理智不足或画面不明时停止 |
+| 抄作业 | A 在 MAA 窗口导入，B 经 ADB 进入可编辑编队页后调用 MaaCore。核对难度、编队和实际结算 | 需要当期地图资源。没有合适方案、可用理智不足或画面不明时停止 |
 | 继续任务 | 重查 MAA、模拟器、前台游戏、账号和清单，先确认有没有正在执行的队列 | [启动辅助](skills/auto-arknights-plus/references/setup.md#启动与检查)支持能按本机端口唯一匹配的 MuMu 12，默认只检查，其他配置请沿用原启动方式 |
 | 领取奖励 | 按授权核对任务页及领取结果。其他活动由有读图和操作能力的助手按现场确认 | 内置「未许之地」1600×900 布局。其他活动需单独标定，点击一次后由助手复核结果，自选奖励暂停 |
 
 实际活动流程在 MuMu 12、B 服、1600×900 上走通过。公开版的内置及自定义领奖布局已用模拟画面和模拟设备测试，尚未在真实待领取页面验证。简中官服、新活动及其他模拟器组合仍需实机验证。首次实战只试尚未达成的关卡，验证后再扩大批次。
 
-新增启动辅助在本机做过只读检查，实际启动、触控检查和路线选择使用模拟测试。WorkBuddy 反馈仅覆盖进入旧代理，未验证完整结算或 MAA 自动导入。没有实际通关缺项时不为测试重打。未见领奖横幅也不能推断通关。
+新增启动辅助在本机做过只读检查，实际启动、触控检查和路线选择使用模拟测试。WorkBuddy 反馈仅覆盖进入旧代理，未验证完整结算或 MAA 自动导入。清活动时无通关缺项即停止。明确要求单独试抄时另行核对目标和消耗。未见领奖横幅也不能推断通关。
+
+## 试抄一份作业
+
+- **只预检**　「给 UR-1 找份作业，用 MaaCore 预检，不开战。」预检会联网获取作业、检查动作和版本、加载本机核心并生成一次性预检码。不会连接游戏。
+- **实际试抄**　「用我当前的队伍给指定关卡抄一次作业，允许重打，不用药，不改阵容。」助手核对目标、难度和理智，关掉旧代理，进入可编辑编队页，再按[单关流程](skills/auto-arknights-plus/references/copilot.md)执行。阵容不符时先停下。
+- B 路线通过 [MaaCore 的 Copilot 任务](https://docs.maa.plus/zh-cn/protocol/integration.html)执行，不依赖 `maa://` 链接注册，也不会改写 MAA 界面队列。脚本一次只发起一局，默认沿用当前队伍。预检码用于防止作业变化或重复执行，不能代替画面核对。
+- 已在本机加载真实 MaaCore 并向断开设备的独立实例添加过作业。新版执行入口的实际连接、开战和结算仍需实机验证。脚本不能判断编队页是否正确，客户端必须能看图。
 
 ## 常见问题
 
@@ -113,7 +120,7 @@ WorkBuddy 用户的一次测试使用了 `~/.workbuddy/skills/auto-arknights-plu
 
 **哪些数据会传到外部？**
 
-找作业脚本向作业站发送关卡标识、查询参数或作业编号，在本机比对干员库。偏好保存在 `%LOCALAPPDATA%\auto-arknights-plus\preferences.json`。截图默认只在内存中处理。使用 `screen.py --save` 留下的 PNG 在偏好目录下的 `runs` 中，不会自动清理。客户端可能保存副本，所选工具可能把画面或命令输出传给模型。不要在聊天或公开 Issue 中提供账号凭据、验证码、完整日志、干员库或未打码截图。
+找作业脚本向作业站发送关卡标识、查询参数或作业编号，在本机比对干员库。偏好保存在 `%LOCALAPPDATA%\auto-arknights-plus\preferences.json`。MaaCore 预检记录和运行日志保存在偏好目录下的 `runs/copilot` 中，可能带有设备或画面信息。截图辅助脚本默认只用内存。使用 `screen.py --save` 留下的 PNG 在偏好目录下的 `runs` 中，不会自动清理。客户端可能保存副本，所选工具可能把画面或命令输出传给模型。不要在聊天或公开 Issue 中提供账号凭据、验证码、完整日志、干员库或未打码截图。
 
 ## 本地测试与反馈
 

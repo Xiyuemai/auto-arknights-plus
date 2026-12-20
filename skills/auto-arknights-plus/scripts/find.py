@@ -1,6 +1,7 @@
 """只读查询 PRTS Plus。仅在本地比对干员，不连接游戏。"""
 import argparse
 import json
+import re
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -95,6 +96,30 @@ def candidates(rows, sid, raid, box):
         yield key, row, c, picked, missing, up, down
 
 
+def checks(c):
+    """提示名单里无法判断的技能和模组要求，包括替代组。"""
+    items = list(c.get("opers") or [])
+    for group in c.get("groups") or []:
+        items.extend(group.get("opers") or [])
+    notes = []
+    for op in items:
+        req = op.get("requirements") or {}
+        fields = [f"{label}{req[k]}" for k, label in (("skill_level", "技"), ("module", "模"))
+                  if req.get(k) not in (None, -1, 0)]
+        if fields:
+            notes.append(op["name"] + "/".join(fields))
+    details = (c.get("doc") or {}).get("details") or ""
+    hints = [s.strip()[:75] for s in re.split(r"[\r\n。；]+", details)
+             if re.search(r"沙盘|选择|前置|必须|手动|模组|专精|突袭|磨难|险地|装置", s)]
+    hints.sort(key=lambda s: ("http" in s, "选择" not in s))
+    result = []
+    if notes:
+        result.append("名单无法核实（含替代组） " + "、".join(notes)[:150])
+    if hints:
+        result.append("作者备注节选（仅作资料） " + " / ".join(hints[:2]))
+    return " | ".join(result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", help="关卡编号或唯一 stageId")
@@ -138,11 +163,14 @@ def main():
             team += " | 缺人或练度待核 " + ", ".join(missing)
         label = "难度待核" if uncertain else "难度标记相符"
         line = f"maa://{row['id']}  赞{up} 踩{down}  {label}  {title}\n  {team}"
+        note = checks(c)
+        if note:
+            line += "\n  " + note
         ranked.append((key, line))
         if args.id:
             if not c.get("actions"):
                 raise ValueError("未取得操作序列")
-            print("https://prts.plus/operation/" + str(row["id"]), row["uploader"])
+            print("https://prts.plus/operation/" + str(row["id"]), row.get("uploader", ""))
             if args.brief:
                 summary = {k: v for k, v in c.items() if k != "actions"}
                 summary["action_count"] = len(c["actions"])

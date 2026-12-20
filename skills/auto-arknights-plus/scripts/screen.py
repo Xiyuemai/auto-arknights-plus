@@ -1,5 +1,7 @@
 """检查 ADB 原图。默认只报尺寸。可私存一帧或在内存读指定文字框，不自动点击。"""
 import argparse
+from datetime import datetime
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -26,10 +28,13 @@ def point(original, preview):
     return x*w//pw, y*h//ph
 
 
-def save(raw):
+def save(raw, tag="frame"):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", tag):
+        raise ValueError("截图标签限 1～40 个字母、数字、下划线或短横线")
+    prefix = datetime.now().strftime("%Y%m%d-%H%M%S-") + tag + "-"
     base = location().parent / "runs"
     base.mkdir(exist_ok=True, parents=True)
-    with tempfile.NamedTemporaryFile(prefix="frame-", suffix=".png", dir=base, delete=False) as f:
+    with tempfile.NamedTemporaryFile(prefix=prefix, suffix=".png", dir=base, delete=False) as f:
         f.write(raw)
         return f.name
 
@@ -38,9 +43,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--image", type=Path, help="只用本地 PNG，不连接设备")
     p.add_argument("--save", action="store_true", help="在私有 runs 目录新建一张原图")
+    p.add_argument("--tag", help="与 --save 同用，使用简短页面标签")
     p.add_argument("--point", nargs=4, type=int, metavar=("预览宽", "预览高", "X", "Y"))
     p.add_argument("--region", nargs=4, type=int, action="append", metavar=("左", "上", "右", "下"))
     args = p.parse_args()
+    if args.tag and not args.save:
+        p.error("--tag 需同时传 --save")
     if args.image and args.save:
         p.error("离线图片无需重复保存")
     raw = args.image.read_bytes() if args.image else Device(maa_dir()).screenshot()
@@ -49,7 +57,7 @@ def main():
     if args.point:
         print("原图坐标", *point((w, h), args.point))
     if args.save:
-        print(save(raw))
+        print(save(raw, args.tag or "frame"))
     if args.region:
         from claim import Recognizer
         model = Recognizer(maa_dir())

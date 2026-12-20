@@ -14,7 +14,7 @@ description: 使用现有 MAA 帮助 Windows 上的明日方舟简中服玩家�
 | 路线 | 需要的实际能力 | 可做什么 |
 |---|---|---|
 | A 桌面 | 能看清并控制本机 MAA 窗口及游戏 | 核对任务、经同意识别干员、旧代理、MAA 导入作业与结算 |
-| B 读图与 ADB | 能用本机 ADB 截图和触控，能通过客户端读懂图片，无 MAA 窗口控制 | 读[导航与代理](references/navigation.md)。核任务、用已有代理、查候选、核结算和已授权的领奖。不能操作 MAA 的导入或识别按钮 |
+| B 读图与 ADB | 能用本机 ADB 截图和触控，能通过客户端读懂图片，无 MAA 窗口控制 | 读[导航与代理](references/navigation.md)。核任务、旧代理、通过 [MaaCore 执行单关](references/copilot.md)、核结算和已授权的领奖。干员识别仍需 MAA 窗口 |
 
 可用 `python -B scripts/route.py` 复核。按实测传 `--view`、`--desktop`、`--adb`，未验证的省略。脚本不能自动探测客户端权限。清单已核实时可加 `--tasks "<清单>" --mode rerun` 检查下一步，首开用 `new`。仅需一句话说明当前路线及影响目标的限制。
 
@@ -26,7 +26,7 @@ description: 使用现有 MAA 帮助 Windows 上的明日方舟简中服玩家�
 
 ## 执行
 
-1. 对照本期任务页建立或更新私有 CSV，按[执行与恢复](references/operations.md)分批。用 `python -B scripts/batch.py "<清单>" --mode rerun`，新活动改 `new`。**没有已核实的通关缺项就不试关。** 不补累计次数。已授权领奖可单独核实，未见横幅不能判定任务达成。
+1. 先区分任务。明确要求试抄或指定作业时按[单关作业](references/copilot.md)执行，跳过活动排队和旧代理，先确认目标与消耗。日常清活动才对照本期任务页建立或更新私有 CSV，按[执行与恢复](references/operations.md)分批。用 `python -B scripts/batch.py "<清单>" --mode rerun`，新活动改 `new`。**清活动没有通关缺项就不试关。** 不补累计次数。已授权领奖可单独核实，未见横幅不能判定任务达成。
 2. 复刻待打普通关先核实代理已勾选、次数 ×1、理智消耗和代理锁定编队，详见[开战检查](references/navigation.md#旧代理)。未确认不得进入战斗。无代理或失误移交作业轮。新活动直接查作业。先验证一项真实缺项，再扩大批次。
-3. 名单可靠时给批次加 `--search`，单关用 `python -B scripts/find.py <关卡> --top 2`，详情用 `--id <编号> --brief`，突袭两次都加 `--raid`。核对难度、技能、模组和预览。B 记录待导入编号后交接，不空队开战。仅 MAA 队列用 `watch.py`。结果以结算和任务页为准。
+3. 名单可靠时给批次加 `--search`，单关用 `python -B scripts/find.py <关卡> --top 2`，详情用 `--id <编号> --brief`，突袭两次都加 `--raid`。核对难度、技能、模组和预览。抄新作业先取消旧代理。A 用 MAA 窗口，B 先运行 `python -B scripts/copilot.py <关卡> --id <编号>` 预检，再按[单关作业](references/copilot.md)核实可编辑编队并执行。只有入口不可用才交接编号。仅 MAA 窗口队列用 `watch.py`。结果以结算和任务页为准。
 4. 不碎石、不擅自养成、覆盖队伍或兑换。按确认偏好用药和[领奖](references/operations.md#领奖)。理智不足、画面不明、无可行方案时停止战斗。简报已完成、待核项、未完成原因和实际消耗。
