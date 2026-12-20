@@ -2,11 +2,11 @@
 
 用一句话让 Codex 配合 [MAA](https://maa.plus/) 处理《明日方舟》活动。复刻先试旧代理，失误再按练度换作业。新活动从已解锁的关卡开始，按任务清单推进。
 
-**Windows · 简中官服 / B 服 · 非官方 Agent Skill**
+**Windows · 简中官服 / B 服 · 非官方 Agent Skill，现已支持codex与dsh。**
 
 [下载 ZIP](https://github.com/Xiyuemai/auto-arknights-plus/archive/refs/heads/main.zip) · [安装](#安装) · [使用示例](#使用示例) · [首次配置](skills/auto-arknights-plus/references/setup.md) · [执行与恢复](skills/auto-arknights-plus/references/operations.md)
 
-> **先确认 MAA 已能通过 ADB 连接你的模拟器，并正常执行任务。** 请用你平时玩游戏的配置试一次。安装 Skill 不会启动战斗，也不会替你登录游戏。现已支持codex与dsh。
+> **先确认 MAA 已能通过 ADB 连接你的模拟器，并正常执行任务。** 请用你平时玩游戏的配置试一次。安装 Skill 不会启动战斗，也不会替你登录游戏。
 
 ## 使用示例
 
