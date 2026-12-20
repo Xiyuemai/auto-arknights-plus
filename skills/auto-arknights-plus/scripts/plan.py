@@ -8,7 +8,7 @@ from preferences import location, load
 COLUMNS = ("关卡", "难度", "任务要求", "结算", "方式", "作业号", "说明")
 
 
-def plan(rows, mode, *, proxy_first=True):
+def grouped(rows, mode, *, proxy_first=True):
     queue = {"先解锁": [], "核对现场": [], "先试代理": [], "找作业": [], "已完成": [], "跳过": []}
     seen = set()
     for i, row in enumerate(rows, 2):
@@ -36,10 +36,23 @@ def plan(rows, mode, *, proxy_first=True):
         else:
             group = "找作业"
         extra = f" 换掉 {job}" if result == "作业失败" and job else ""
-        queue[group].append(f"{code} {level} {goal}{extra}")
+        queue[group].append((row, f"{code} {level} {goal}{extra}"))
     if not seen:
         raise ValueError("清单为空，请先核对活动页")
     return queue
+
+
+def plan(rows, mode, *, proxy_first=True):
+    groups = grouped(rows, mode, proxy_first=proxy_first)
+    return {k: [label for _, label in v] for k, v in groups.items()}
+
+
+def read_rows(path):
+    with path.open(encoding="utf-8-sig", newline="") as fp:
+        rows = csv.DictReader(fp)
+        if not set(COLUMNS).issubset(rows.fieldnames or []):
+            raise ValueError("请按清单模板填写")
+        return list(rows)
 
 
 if __name__ == "__main__":
@@ -49,13 +62,10 @@ if __name__ == "__main__":
     p.add_argument("--proxy", choices=("first", "skip"), help="只覆盖本次的旧代理偏好")
     args = p.parse_args()
     try:
-        with args.csv_file.open(encoding="utf-8-sig", newline="") as fp:
-            rows = csv.DictReader(fp)
-            if not set(COLUMNS).issubset(rows.fieldnames or []):
-                raise ValueError("请按清单模板填写")
-            proxy = args.proxy or (load(location()) or {}).get("proxy", "first")
-            for name, group in plan(rows, args.mode, proxy_first=proxy == "first").items():
-                summary = "、".join(group) if name not in ("已完成", "跳过") else ""
-                print(name, len(group), summary)
+        rows = read_rows(args.csv_file)
+        proxy = args.proxy or (load(location()) or {}).get("proxy", "first")
+        for name, group in plan(rows, args.mode, proxy_first=proxy == "first").items():
+            summary = "、".join(group) if name not in ("已完成", "跳过") else ""
+            print(name, len(group), summary)
     except (OSError, ValueError) as exc:
         sys.exit(str(exc))

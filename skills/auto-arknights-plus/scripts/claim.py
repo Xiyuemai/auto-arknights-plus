@@ -1,4 +1,4 @@
-"""未许之地的浮空舱检修单。默认只读，明确 --apply 才会领取。"""
+"""默认未许之地，其他活动需指定已核对的布局和标题。默认只读，明确 --apply 才会领取。"""
 import argparse
 import json
 from pathlib import Path
@@ -86,6 +86,63 @@ class Recognizer:
         return "no_banner"
 
 
+class ActivityLayout:
+    """只接受本机核实过的三个文字框，点击位置只能是领取文字中心。"""
+    def __init__(self, config, expected):
+        if not isinstance(config, dict) or set(config) != {"size", "title", "notice", "button"}:
+            raise ValueError("布局字段不匹配")
+        size = config["size"]
+        if (not isinstance(size, list) or len(size) != 2 or
+                not all(type(n) is int and 360 <= n <= 7680 for n in size)):
+            raise ValueError("原图尺寸无效")
+        self.size = tuple(size)
+        self.boxes = []
+        for key in ("title", "notice", "button"):
+            item = config[key]
+            if (not isinstance(item, list) or len(item) != 5 or not isinstance(item[0], str)
+                    or not all(type(v) is int for v in item[1:])):
+                raise ValueError("需要文字和四个整数坐标")
+            text, x, y, r, b = item
+            if (not (0 <= x < r <= size[0] and 0 <= y < b <= size[1])
+                    or not 8 <= b-y <= size[1]/6 or not 1 <= (r-x)/(b-y) <= 24):
+                raise ValueError("识别框越界或比例异常")
+            if key == "title" and (text != expected or len(text.strip()) < 4):
+                raise ValueError("活动任务页标题不一致或过短")
+            if key == "notice" and (not any(t in text for t in ("待领取", "可领取", "可以领取"))
+                                    or any(t in text for t in ("无", "没有", "不可", "未达", "尚未", "不能"))):
+                raise ValueError("缺少待领取提示")
+            if key == "button" and (text not in ("一键领取", "全部领取")
+                                    or r-x > size[0]/4 or b-y > size[1]/8):
+                raise ValueError("仅支持明确的批量领取按钮")
+            for _, left, top, right, bottom in self.boxes:
+                if max(x, left) < min(r, right) and max(y, top) < min(b, bottom):
+                    raise ValueError("识别框不能重叠")
+            self.boxes.append(item)
+        self.point = ((x+r)//2, (y+b)//2)
+
+    def classify(self, model, raw):
+        image = model.cv.imdecode(model.np.frombuffer(raw, model.np.uint8), 1)
+        if image is None or image.shape[:2][::-1] != self.size:
+            return "wrong_size"
+        for text, x, y, r, b in self.boxes:
+            if model.read(image[y:b, x:r]) != text:
+                return "unknown"
+        return "ready"
+
+
+def claim_activity(device, model, layout, apply=False, pause=time.sleep):
+    page = layout.classify(model, device.screenshot())
+    if page == "ready":
+        pause(.45)
+        if layout.classify(model, device.screenshot()) != page:
+            page = "unstable"
+    if page == "ready" and apply:
+        device.tap(*layout.point)
+        # 各活动结算页不同，不能假定成功或点击后续弹窗。
+        return {"page": "manual_review", "claimed": None, "clicks": 1}
+    return {"page": page, "claimed": False, "clicks": 0}
+
+
 def run(device, model, apply=False, pause=time.sleep):
     def observe():
         return model.classify(device.screenshot())
@@ -122,16 +179,25 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="在当前已核对的任务页点击一次领取")
     mode.add_argument("--image", type=Path, help="离线识别一张截图，不调用 ADB")
+    parser.add_argument("--layout", type=Path, help="本地活动领奖布局 JSON")
+    parser.add_argument("--title", help="现场核实的完整任务页标题，必须与布局一致")
     args = parser.parse_args()
+    if (args.layout is None) != (args.title is None):
+        parser.error("--layout 和 --title 必须同时提供")
+    layout = None
+    if args.layout:
+        layout = ActivityLayout(json.loads(args.layout.read_text("utf-8-sig")), args.title)
     root = maa_dir()
     model = Recognizer(root)
     if args.image:
-        report = {"page": model.classify(args.image.read_bytes()), "clicks": 0}
+        raw = args.image.read_bytes()
+        page = layout.classify(model, raw) if layout else model.classify(raw)
+        report = {"page": page, "clicks": 0}
     else:
         dev = Device(root)
         if args.apply and (dev.auto or dev.stone):
             raise ValueError("核对 MAA 自动运行与碎石开关后再继续")
-        report = run(dev, model, args.apply)
+        report = claim_activity(dev, model, layout, args.apply) if layout else run(dev, model, args.apply)
     print(json.dumps(report, ensure_ascii=False))
     if args.apply:
         return 0 if report["page"] == "verified" else 2

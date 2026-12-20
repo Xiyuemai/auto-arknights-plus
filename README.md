@@ -2,7 +2,7 @@
 
 用一句话让 Codex 配合 [MAA](https://maa.plus/) 处理《明日方舟》活动。复刻先试旧代理，失误再按练度换作业。新活动从已解锁的关卡开始，按任务清单推进。
 
-**Windows · 简中官服 / B 服 · 非官方 Codex Skill**
+**Windows · 简中官服 / B 服 · 非官方 Agent Skill**
 
 [下载 ZIP](https://github.com/Xiyuemai/auto-arknights-plus/archive/refs/heads/main.zip) · [安装](#安装) · [使用示例](#使用示例) · [首次配置](skills/auto-arknights-plus/references/setup.md) · [执行与恢复](skills/auto-arknights-plus/references/operations.md)
 
@@ -43,6 +43,18 @@
 
 看到 `True` 后打开 Codex 新会话，输入上面的「先试用」示例。如果找不到 Skill，重启 Codex 后再试。更新时先备份旧版到技能目录之外，再复制新版。偏好独立保存在本机。
 
+## 用其他 AI 助手
+
+把完整的 [auto-arknights-plus](skills/auto-arknights-plus) 文件夹放入对应的本机技能目录，确保目录下直接包含 `SKILL.md`。标有 `$` 的示例使用 Codex 语法，其他客户端按各自方式调用。
+
+| 本机客户端 | 个人技能目录 | 调用方式 |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/skills/) | `~/.agents/skills/` | `$auto-arknights-plus` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/` | `/auto-arknights-plus` |
+| [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `~/.gemini/skills/` 或 `~/.agents/skills/` | 在对话中要求使用 auto-arknights-plus |
+
+以上为目录和调用方式的兼容性说明。尚未在 Claude Code、Gemini CLI 中实测全流程。只读规划需要本机文件和 Python，查作业还需要 MAA 资源和网络。实际操作需要访问同一台 Windows 主机上的游戏画面、ADB 和 MAA 界面。仅能在远端沙箱执行命令的助手无法直接控制本机模拟器。
+
 ## 第一次使用
 
 > 如较长时间未识别干员，则建议重新进行干员识别，以适配更多作业。
@@ -55,6 +67,15 @@
 - **确认偏好**　默认复刻先试旧代理，优先第四队，只做通关、星级和指定难度任务，不补刷累计次数。按需使用理智药，结束时领取已达成的活动任务奖励。批量执行时通常每 10～15 分钟或批次结束检查一次，发现异常提前处理。
 - **资源限制**　未确认前不会自动用药或领奖。**不用源石恢复理智**，不自动兑换商店物品、不擅自培养干员。覆盖已有编队前先确认。「这次不用药」只影响当次。
 
+## 换活动时如何节约 token
+
+1. 助手从本期任务页整理一份本机清单，每批更新结算。隔天续打先核对当前页面，再跳过已完成项。不同账号、首开和复刻分开记录。
+2. [批量筛选](skills/auto-arknights-plus/scripts/batch.py)默认只列下一批 4 项。作业轮按练度初筛，每关最多 2 个候选，排除已记录的失败编号。助手优先用 `--brief` 省略长动作列表，疑难关再展开。
+3. [日志监控](skills/auto-arknights-plus/scripts/watch.py)在本机等待 MAA 队列，默认最多 12 分钟。到时、异常或队列结束只回一行摘要。助手再核对实际结算，避免反复读取完整截图和日志。
+4. 新活动的领奖页可[按原图标定](skills/auto-arknights-plus/references/layout.md)，由助手记录页面标题、待领提示和领取按钮三个文字区域。布局不匹配时停止自动点击。
+
+清单和监控脚本不负责导航或启动战斗。实际可批量执行的范围取决于地图分区、关卡解锁条件、MAA 队列和助手的控制能力。
+
 ## 能力和限制
 
 | 功能 | 工作方式 | 需要注意 |
@@ -63,9 +84,9 @@
 | 找作业 | 查询 [PRTS Plus](https://prts.plus/)，在本机比对精英阶段、等级、三技能解锁条件和替代组 | 专精、模组、助战和作者说明仍需核对。匹配成功不保证通关 |
 | 抄作业 | Codex 操作 MAA 导入作业，核对难度、编队和实际结算。失败后记录原因，改试其他方案 | 需要桌面控制和当期地图资源。没有合适方案、可用理智不足或画面不明时停止 |
 | 继续任务 | 重查 MAA、模拟器、前台游戏、账号和清单，先确认有没有正在执行的队列 | 公开版没有通用的模拟器冷启动脚本。请先打开已配置的 MAA 和模拟器 |
-| 领取奖励 | 按授权核对任务页及领取结果。其他活动由 Codex 根据实际界面操作 | 专用 OCR 脚本仅适配「未许之地」的「浮空舱检修单」原始 1600×900 画面，遇到自选奖励时暂停 |
+| 领取奖励 | 按授权核对任务页及领取结果。其他活动由 Codex 根据实际界面操作 | 内置「未许之地」1600×900 布局。其他活动需单独标定，点击一次后由助手复核结果，自选奖励暂停 |
 
-实际活动流程在 MuMu 12、B 服、1600×900 上走通过。公开版的专用领奖脚本已用模拟画面和模拟设备测试，尚未在真实待领取页面验证。简中官服、新活动及其他模拟器组合仍需实机验证。首次实战建议先试一关，再扩大批次。
+实际活动流程在 MuMu 12、B 服、1600×900 上走通过。公开版的内置及自定义领奖布局已用模拟画面和模拟设备测试，尚未在真实待领取页面验证。简中官服、新活动及其他模拟器组合仍需实机验证。首次实战建议先试一关，再扩大批次。
 
 ## 常见问题
 
@@ -75,7 +96,7 @@
 
 **没有干员记录或 OCR 依赖，能用吗？**
 
-可以先整理清单或只查作业要求。没有干员记录时可让 Codex 启动首次识别。只有专用领奖脚本需要额外的[图像依赖](skills/auto-arknights-plus/scripts/requirements.txt)和 MAA 中文模型，详见[安装步骤](skills/auto-arknights-plus/references/setup.md#可选的图像识别)。
+可以先整理清单或只查作业要求。没有干员记录时可让 Codex 启动首次识别。只有领奖脚本需要额外的[图像依赖](skills/auto-arknights-plus/scripts/requirements.txt)和 MAA 中文模型，详见[安装步骤](skills/auto-arknights-plus/references/setup.md#可选的图像识别)。
 
 **哪些数据会传到外部？**
 

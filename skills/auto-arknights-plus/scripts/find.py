@@ -64,6 +64,31 @@ def match(c, box):
     return missing, selected
 
 
+def candidates(rows, sid, raid, box):
+    for row in rows:
+        if row.get("type") != "PRTS" or not row.get("available"):
+            continue
+        c = json.loads(row["content"])
+        name = c["stage_name"]
+        if name.removesuffix("#f#") != sid:
+            continue
+        diff = c.get("difficulty") or 0
+        if diff not in (0, 1, 2, 3) or (diff and not diff & (2 if raid else 1)):
+            continue
+        if not diff and name.endswith("#f#") and not raid:
+            continue
+        uncertain = not diff and not name.endswith("#f#") and not sid.startswith("tough_")
+        if box is None:
+            missing = []
+            picked = [o["name"] + (f"S{o['skill']}" if o.get("skill") else "") for o in c.get("opers") or []]
+            picked += ["任选(" + "/".join(o["name"] for o in g["opers"]) + ")" for g in c.get("groups") or []]
+        else:
+            missing, picked = match(c, box)
+        up, down = row.get("like") or 0, row.get("dislike") or 0
+        key = (uncertain, not (picked or missing), len(missing), -(up-down), len(picked))
+        yield key, row, c, picked, missing, up, down
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", help="关卡编号或唯一 stageId")
@@ -73,6 +98,7 @@ def main():
     parser.add_argument("--page", type=int, default=1)
     parser.add_argument("--top", type=int, default=8)
     parser.add_argument("--no-roster", action="store_true", help="不读取干员库，仅列作业要求")
+    parser.add_argument("--brief", action="store_true", help="查编号时省略动作列表，保留约束与备注")
     args = parser.parse_args()
     stage = resolve(args.stage)
     sid = stage["stageId"].removesuffix("#f#")
@@ -80,6 +106,7 @@ def main():
     if raid and sid.startswith(("tough_", "easy_")):
         parser.error("主线磨难或剧情环境用独立 stageId，请去掉 --raid")
     print(stage["code"], stage["name"], sid, "突袭" if raid else "原关卡")
+    box = None
     if args.no_roster:
         print("未核对持有和练度，以下仅列作业要求。")
     else:
@@ -96,26 +123,8 @@ def main():
         rows = page["data"]
         print("查询页", args.page, "条目", len(rows), "还有下一页" if page["has_next"] else "末页")
     ranked = []
-    for row in rows:
-        if row.get("type") != "PRTS" or not row.get("available"):
-            continue
-        c = json.loads(row["content"])
-        name = c["stage_name"]
-        if name.removesuffix("#f#") != sid:
-            continue
-        diff = c.get("difficulty") or 0
-        if diff not in (0, 1, 2, 3) or (diff and not diff & (2 if raid else 1)):
-            continue
-        if not diff and name.endswith("#f#") and not raid:
-            continue
-        uncertain = not diff and not name.endswith("#f#") and not sid.startswith("tough_")
-        if args.no_roster:
-            missing = []
-            picked = [o["name"] + (f"S{o['skill']}" if o.get("skill") else "") for o in c.get("opers") or []]
-            picked += ["任选(" + "/".join(o["name"] for o in g["opers"]) + ")" for g in c.get("groups") or []]
-        else:
-            missing, picked = match(c, box)
-        up, down = row.get("like") or 0, row.get("dislike") or 0
+    for key, row, c, picked, missing, up, down in candidates(rows, sid, raid, box):
+        uncertain = key[0]
         doc = c.get("doc") or {}
         title = " ".join((doc.get("title") or "").split())[:65]
         team = " ".join(picked) or ("未列干员" if args.no_roster else "未匹配到干员")
@@ -123,13 +132,17 @@ def main():
             team += " | 缺人或练度待核 " + ", ".join(missing)
         label = "难度待核" if uncertain else "难度标记相符"
         line = f"maa://{row['id']}  赞{up} 踩{down}  {label}  {title}\n  {team}"
-        key = (uncertain, not (picked or missing), len(missing), -(up-down), len(picked))
         ranked.append((key, line))
         if args.id:
             if not c.get("actions"):
                 raise ValueError("未取得操作序列")
             print("https://prts.plus/operation/" + str(row["id"]), row["uploader"])
-            print(json.dumps(c, ensure_ascii=False, indent=2))
+            if args.brief:
+                summary = {k: v for k, v in c.items() if k != "actions"}
+                summary["action_count"] = len(c["actions"])
+                print(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
+            else:
+                print(json.dumps(c, ensure_ascii=False, indent=2))
     if not ranked:
         raise ValueError("没有可核对的普通战斗作业，检查关卡、难度、页码和作业类型。")
     for _, line in sorted(ranked)[:args.top]:
