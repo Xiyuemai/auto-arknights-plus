@@ -6,7 +6,7 @@
 
 [下载 ZIP](https://github.com/Xiyuemai/auto-arknights-plus/archive/refs/heads/main.zip) · [安装](#安装) · [使用示例](#使用示例) · [首次配置](skills/auto-arknights-plus/references/setup.md) · [执行与恢复](skills/auto-arknights-plus/references/operations.md)
 
-> **先确认 MAA 已能通过 ADB 连接你的模拟器，并正常执行任务。** 请用你平时玩游戏的配置试一次。安装 Skill 不会启动战斗，也不会替你登录游戏。
+> **先确认 MAA 已能通过 ADB 连接你的模拟器，并正常执行任务。** 请用你平时玩游戏的配置试一次。安装 Skill 不会启动战斗，也不会替你登录游戏。现已支持codex与dsh。
 
 ## 使用示例
 
