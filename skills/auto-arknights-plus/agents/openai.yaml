@@ -1,0 +1,4 @@
+interface:
+  display_name: "Auto Arknights Plus"
+  short_description: "沿用已有 MAA 连接，按干员练度找作业、打活动和领任务奖励"
+  default_prompt: "用 $auto-arknights-plus 帮我核对本期活动任务，按我的干员练度找作业。"

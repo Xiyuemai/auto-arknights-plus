@@ -1,0 +1,90 @@
+# Auto Arknights Plus
+
+用一句话让 Codex 配合 [MAA](https://maa.plus/) 处理《明日方舟》活动。复刻先试旧代理，失误再按练度换作业。新活动从已解锁的关卡开始，按任务清单推进。
+
+**Windows · 简中官服 / B 服 · 非官方 Codex Skill**
+
+[下载 ZIP](https://github.com/Xiyuemai/auto-arknights-plus/archive/refs/heads/main.zip) · [安装](#安装) · [使用示例](#使用示例) · [首次配置](skills/auto-arknights-plus/references/setup.md) · [执行与恢复](skills/auto-arknights-plus/references/operations.md)
+
+> **先确认 MAA 已能通过 ADB 连接你的模拟器，并正常执行任务。** 请用你平时玩游戏的配置试一次。安装 Skill 不会启动战斗，也不会替你登录游戏。
+
+## 使用示例
+
+在 Codex 对话框里输入以下任意一句，按需替换活动名或关卡号。
+
+| 想做什么 | 可以这样说 |
+| --- | --- |
+| 先试用 | `$auto-arknights-plus 检查本机 MAA 配置，只报告检查结果，不操作游戏。` |
+| 找作业 | `$auto-arknights-plus 帮我找 UR-EX-8 突袭的三份作业，列出我缺的干员和需要核实的技能，先别打。` |
+| 打复刻 | `$auto-arknights-plus 按本期复刻任务清单打通关项。代理失误就换作业，这次不用药，最后领奖。` |
+| 开荒新活动 | `$auto-arknights-plus 从第一关开始，保留剧情，先试一关，打完告诉我结果。` |
+| 隔天续打 | `$auto-arknights-plus 继续上次的活动，重新检查连接和任务页，只打剩下的关卡。` |
+
+例如，复刻任务要求三星，旧代理只打出了二星。这一关会进入找作业的队列。如果任务只要求通关，二星已经满足条件，就不再消耗理智重打。普通和突袭分别核对。
+
+## 安装
+
+1. 准备本机 Codex、PowerShell 和 Python 3.10 或更高版本。用 `python --version` 检查版本。操作游戏和 MAA 界面还需要 Codex 能控制本机桌面。
+2. [下载仓库](https://github.com/Xiyuemai/auto-arknights-plus/archive/refs/heads/main.zip)并解压。打开能看到 `README.md`、`skills` 和 `tests` 的那层文件夹。建议先查看 [Skill 指令](skills/auto-arknights-plus/SKILL.md)和[脚本](skills/auto-arknights-plus/scripts)。
+3. 在该文件夹打开 PowerShell，复制并执行下面的代码。它只复制 Skill 到[当前用户的技能目录](https://developers.openai.com/codex/skills/)，遇到同名目录会停止。
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $source = Join-Path (Get-Location) 'skills\auto-arknights-plus'
+    $target = Join-Path $HOME '.agents\skills\auto-arknights-plus'
+    if (!(Test-Path -LiteralPath (Join-Path $source 'SKILL.md'))) { throw '请先进入解压后的仓库根目录' }
+    if (Test-Path -LiteralPath $target) { throw '已有同名 Skill，请先对比版本' }
+    New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+    Copy-Item -LiteralPath $source -Destination $target -Recurse
+    Test-Path -LiteralPath (Join-Path $target 'SKILL.md')
+}
+```
+
+看到 `True` 后打开 Codex 新会话，输入上面的「先试用」示例。如果找不到 Skill，重启 Codex 后再试。更新时先备份旧版到技能目录之外，再复制新版。偏好独立保存在本机。
+
+## 第一次使用
+
+> 如较长时间未识别干员，则建议重新进行干员识别，以适配更多作业。
+>
+> 现在要我用 MAA 识别干员吗？这些默认偏好需要修改吗？
+
+可以回复 **「识别，沿用默认」** 或 **「暂不识别，改成不用药，其他默认」**。如果只是试用，可以回复「跳过识别，暂不保存偏好，只检查配置」。
+
+- **识别干员**　登录目标账号，停在游戏主页，保持 MAA 空闲。经你同意，Codex 会使用 MAA「小工具 → 干员识别」，再检查名单和同步时间。识别只授权本次。跳过时可以用已经核实的旧名单，或只看作业要求。
+- **确认偏好**　默认复刻先试旧代理，优先第四队，只做通关、星级和指定难度任务，不补刷累计次数。按需使用理智药，结束时领取已达成的活动任务奖励。批量执行时通常每 10～15 分钟或批次结束检查一次，发现异常提前处理。
+- **资源限制**　未确认前不会自动用药或领奖。**不用源石恢复理智**，不自动兑换商店物品、不擅自培养干员。覆盖已有编队前先确认。「这次不用药」只影响当次。
+
+## 能力和限制
+
+| 功能 | 工作方式 | 需要注意 |
+| --- | --- | --- |
+| 活动清单 | Codex 对照任务页整理[清单](skills/auto-arknights-plus/references/tasks.csv)，脚本区分已完成、待解锁、代理和作业 | 单独运行计划脚本不会开战。复刻进度以本期任务页为准 |
+| 找作业 | 查询 [PRTS Plus](https://prts.plus/)，在本机比对精英阶段、等级、三技能解锁条件和替代组 | 专精、模组、助战和作者说明仍需核对。匹配成功不保证通关 |
+| 抄作业 | Codex 操作 MAA 导入作业，核对难度、编队和实际结算。失败后记录原因，改试其他方案 | 需要桌面控制和当期地图资源。没有合适方案、可用理智不足或画面不明时停止 |
+| 继续任务 | 重查 MAA、模拟器、前台游戏、账号和清单，先确认有没有正在执行的队列 | 公开版没有通用的模拟器冷启动脚本。请先打开已配置的 MAA 和模拟器 |
+| 领取奖励 | 按授权核对任务页及领取结果。其他活动由 Codex 根据实际界面操作 | 专用 OCR 脚本仅适配「未许之地」的「浮空舱检修单」原始 1600×900 画面，遇到自选奖励时暂停 |
+
+实际活动流程在 MuMu 12、B 服、1600×900 上走通过。公开版的专用领奖脚本已用模拟画面和模拟设备测试，尚未在真实待领取页面验证。简中官服、新活动及其他模拟器组合仍需实机验证。首次实战建议先试一关，再扩大批次。
+
+## 常见问题
+
+**MAA 能用，为什么连接检查失败？**
+
+直连脚本读取 Windows 版 MAA 当前配置，要求本机 `127.0.0.1:端口` 和匹配的 `adb.exe`。多个实例、路径不同或游戏不在前台时，请按[配置说明](skills/auto-arknights-plus/references/setup.md)核对。不要为排查问题公开完整配置。
+
+**没有干员记录或 OCR 依赖，能用吗？**
+
+可以先整理清单或只查作业要求。没有干员记录时可让 Codex 启动首次识别。只有专用领奖脚本需要额外的[图像依赖](skills/auto-arknights-plus/scripts/requirements.txt)和 MAA 中文模型，详见[安装步骤](skills/auto-arknights-plus/references/setup.md#可选的图像识别)。
+
+**哪些数据会传到外部？**
+
+找作业脚本向作业站发送关卡标识、查询参数或作业编号，在本机比对干员库。偏好保存在 `%LOCALAPPDATA%\auto-arknights-plus\preferences.json`。使用 Codex 时，所选工具可能将屏幕内容或命令输出传给模型。不要在聊天或公开 Issue 中提供账号凭据、验证码、完整日志、干员库或未打码截图。
+
+## 本地测试与反馈
+
+在仓库根目录运行 `python -B -m unittest discover -s tests -v`。测试不会操作游戏。完整 OCR 测试还需安装上述图像依赖和 Pillow，并设置 `ARK_MAA_DIR` 为 MAA 安装目录、`ARK_TEST_FONT` 为中文字体文件路径。未设置时 OCR 测试会跳过。
+
+[反馈问题](https://github.com/Xiyuemai/auto-arknights-plus/issues)时请提供 MAA 版本、模拟器版本、区服、分辨率、复现步骤和脱敏后的错误摘要。
+
+本项目与《明日方舟》运营方、MAA 官方无隶属关系。仓库不包含游戏资源、MAA 程序或作业站的作业数据。
