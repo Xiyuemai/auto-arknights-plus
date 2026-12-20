@@ -47,11 +47,14 @@ def summary(values):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--status", action="store_true", help="只读显示偏好，不发起设置")
     cmds = parser.add_subparsers(dest="action")
     change = cmds.add_parser("save", help="首次确认后保存，已有配置只改指定项")
     for k, v in OPTIONS.items():
         change.add_argument("--"+k, choices=list(v))
     args = parser.parse_args()
+    if args.status and args.action:
+        parser.error("--status 不可与 save 同用")
     path = location()
     values = load(path)
     if args.action == "save":
@@ -61,7 +64,8 @@ def main():
     if values is None:
         print(REMINDER)
         print("默认设置为" + summary(DEFAULTS))
-        print("现在要我用 MAA 识别干员吗？这些默认偏好需要修改吗？")
+        if not args.status:
+            print("现在要我用 MAA 识别干员吗？这些默认偏好需要修改吗？")
     else:
         print("已保存的偏好为" + summary(values))
 

@@ -57,5 +57,7 @@ if __name__ == "__main__":
     try:
         log = maa_dir() / "debug/asst.log"
         print(watch(log, args.after, args.seconds) if args.after else cursor(log))
+    except FileNotFoundError:
+        sys.exit("未找到 debug/asst.log，核对 MAA 实例与日志目录。ADB 独立代理无需此监控")
     except (OSError, ValueError):
         sys.exit("日志不可用，请检查 MAA 和队列")

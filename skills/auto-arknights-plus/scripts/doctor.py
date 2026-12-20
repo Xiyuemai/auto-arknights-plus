@@ -35,6 +35,7 @@ def roster_status(root, before=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="将可选 OCR 缺失视为检查失败")
     parser.add_argument("--verify-after", metavar="原同步时间", help="仅校验识别结果，首次无文件时用 none")
     args = parser.parse_args()
     root = maa_dir()
@@ -42,11 +43,14 @@ def main():
         raise ValueError("请使用 Python 3.10 或更新版本")
     issues = []
 
-    def probe(name, func):
+    def probe(name, func, optional=False):
         try:
             print(f"[通过] {name}  {func()}")
         except (ValueError, OSError, KeyError, TypeError, ImportError, RuntimeError,
                 AttributeError, subprocess.SubprocessError) as e:
+            if optional and not args.strict:
+                print(f"[可选不可用] {name}  {type(e).__name__}，见 setup.md 的图像识别步骤")
+                return
             issues.append(name)
             msg = "检查设备连接、ADB 授权和前台游戏" if isinstance(e, subprocess.SubprocessError) else str(e)
             print(f"[待处理] {name}  {msg[:120]}")
@@ -80,11 +84,11 @@ def main():
             raise ValueError("截图不是 PNG")
         w, h = struct.unpack(">II", raw[16:24])
         extra = "" if (w, h) == (1600, 900) else "，不使用固定领奖脚本"
-        return f"游戏在线，截图 {w}×{h}{extra}。仍需核对具体账号、活动页和编队"
+        return f"游戏包在前台，截图 {w}×{h}{extra}。大厅、登录、弹窗与队伍均未核实"
 
     probe("作业匹配", roster)
     probe("控制配置", control)
-    probe("领奖识别", model)
+    probe("本地 OCR", model, optional=True)
     if args.live:
         probe("在线检查", live)
     return int(bool(issues))

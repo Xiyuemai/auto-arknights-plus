@@ -24,10 +24,16 @@ def api(path, **params):
 
 def resolve(code):
     maps = read("resource/Arknights-Tile-Pos/overview.json").values()
-    hits = {m["stageId"]: m for m in maps if code.upper() == m["code"].upper()
-            or code.lower() == m["stageId"].lower()}
+    maps = list(maps)
+    explicit = [m for m in maps if code.lower() == m["stageId"].lower()]
+    if explicit:
+        return explicit[0]
+    hits = {m["stageId"]: m for m in maps if code.upper() == m["code"].upper()}
     if len(hits) > 1:
-        hits = {k: v for k, v in hits.items() if not k.endswith("#f#")}
+        # 仅合并存在同名基础地图的已知变体，保留不同地图的歧义。
+        hits = {k: v for k, v in hits.items() if not (
+            (k.endswith("#s") and k[:-2] in hits)
+            or (k.endswith("#f#") and k[:-3] in hits))}
     if len(hits) != 1:
         raise ValueError("请核对关卡，指定唯一 stageId。候选为 " + str(list(hits)))
     return next(iter(hits.values()))

@@ -23,7 +23,9 @@ def running_root():
         raise ValueError("无法检查运行中的 MAA，请指定 ARK_MAA_DIR") from exc
     if len(paths) > 1:
         raise ValueError("存在多个 MAA 进程，先核对目标实例，不自动选择")
-    if paths and paths[0] != "?":
+    if paths and paths[0] == "?":
+        raise ValueError("无法确认已有 MAA 路径，不重复启动")
+    if paths:
         return Path(paths[0]).parent
     return None
 
@@ -56,6 +58,8 @@ class Device:
         if not re.fullmatch(r"127\.0\.0\.1:[1-9]\d{0,4}", self.serial) or int(self.serial.split(":")[1]) > 65535:
             raise ValueError("请在 MAA 选定本机模拟器的 127.0.0.1 端口")
         self.touch = conn.get("TouchMode")
+        self.connection = conn.get("Config")
+        self.starts_emulator = gui.get("StartUpSettings", {}).get("StartEmulator", False)
         self.stone = any(t.get("UseStone") for t in profile.get("TaskQueue", []))
         self.auto = gui.get("StartUpSettings", {}).get("RunDirectly", False)
         self.adb = Path(os.environ.get("ARK_ADB") or conn["AdbPath"])
