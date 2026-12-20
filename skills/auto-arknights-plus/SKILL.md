@@ -28,5 +28,5 @@ description: 使用现有 MAA 帮助 Windows 上的明日方舟简中服玩家�
 
 1. 先区分任务。明确要求试抄或指定作业时按[单关作业](references/copilot.md)执行，跳过活动排队和旧代理，先确认目标与消耗。日常清活动才对照本期任务页建立或更新私有 CSV，按[执行与恢复](references/operations.md)分批。用 `python -B scripts/batch.py "<清单>" --mode rerun`，新活动改 `new`。**清活动没有通关缺项就不试关。** 不补累计次数。已授权领奖可单独核实，未见横幅不能判定任务达成。
 2. 复刻待打普通关先核实代理已勾选、次数 ×1、理智消耗和代理锁定编队，详见[开战检查](references/navigation.md#旧代理)。未确认不得进入战斗。无代理或失误移交作业轮。新活动直接查作业。先验证一项真实缺项，再扩大批次。
-3. 名单可靠时给批次加 `--search`，单关用 `python -B scripts/find.py <关卡> --top 2`，详情用 `--id <编号> --brief`，突袭两次都加 `--raid`。核对难度、技能、模组和预览。抄新作业先取消旧代理。A 用 MAA 窗口，B 先运行 `python -B scripts/copilot.py <关卡> --id <编号>` 预检，再按[单关作业](references/copilot.md)核实可编辑编队并执行。只有入口不可用才交接编号。仅 MAA 窗口队列用 `watch.py`。结果以结算和任务页为准。
+3. 名单可靠时给批次加 `--search`，单关用 `python -B scripts/find.py <关卡> --top 2`，详情用 `--id <编号> --brief`，突袭两次都加 `--raid`。核对难度、技能、模组和预览。抄新作业先取消旧代理。A 用 MAA 窗口，B 先运行 `python -B scripts/copilot.py <关卡> --id <编号>` 预检，再按[单关作业](references/copilot.md)核实可编辑编队并执行。只有入口不可用才交接编号。仅 MAA 窗口队列用 `watch.py`。结果以结算和任务页为准。退出码异常先查现场，不自动重打。若询问是否保存本次代理阵容，按[结算与代理存档](references/copilot.md#结算与代理存档)处理，默认不保存。
 4. 不碎石、不擅自养成、覆盖队伍或兑换。按确认偏好用药和[领奖](references/operations.md#领奖)。理智不足、画面不明、无可行方案时停止战斗。简报已完成、待核项、未完成原因和实际消耗。

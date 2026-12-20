@@ -15,6 +15,7 @@ import copilot
 import find
 import route
 import screen
+import watch
 
 STAGE = dict(code="XX-1", stageId="sample")
 
@@ -73,7 +74,8 @@ class CopilotTest(unittest.TestCase):
         core.append_task.return_value = 1
         core.running.return_value = False
         def start():
-            factory.call_args.kwargs["callback"](10002, b"{}", None)
+            for event in (2, 10001, 20001, 20000, 20001, 20002, 10002, 3):
+                factory.call_args.kwargs["callback"](event, b"{}", None)
             return True
         core.start.side_effect = start
         def call(*args):
@@ -87,14 +89,25 @@ class CopilotTest(unittest.TestCase):
                 patch("find.resolve", return_value=STAGE), patch("find.api", return_value=job()), \
                 patch("copilot.exclusive", return_value=nullcontext()), patch("copilot.time.sleep"), \
                 patch("copilot.load_core", return_value=(factory, 2)):
-            code = re.search(r"预检码 (\w+)", call())[1]
+            preview = call()
+            self.assertIn("未核编队", preview)
+            code = re.search(r"预检码 (\w+)", preview)[1]
+            summary = Path(tmp) / "auto-arknights-plus/runs/copilot/last_result.txt"
+            self.assertFalse(summary.exists())
             dev.require_game.assert_not_called()
             core.connect.assert_not_called()
             core.append_task.assert_not_called()
             core.start.assert_not_called()
             with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
                 call("--apply", code)
-            self.assertIn("通关待核", call("--apply", code, "--squad-ready"))
+            output = call("--apply", code, "--squad-ready")
+            self.assertIn("通关待核", output)
+            self.assertIn("SubTaskError", output)
+            record = summary.read_text(encoding="utf8")
+            self.assertIn("任务链完成", record)
+            self.assertIn("20000", record)
+            self.assertNotIn(dev.serial, record)
+            self.assertNotIn(code, record)
             with self.assertRaises(ValueError):
                 call("--apply", code, "--squad-ready")
             core.start.assert_called_once()
@@ -105,6 +118,34 @@ class CopilotTest(unittest.TestCase):
             self.assertFalse(params["formation"])
             self.assertFalse(params["use_sanity_potion"])
             self.assertEqual(params["support_unit_usage"], 0)
+
+    def test_verdict(self):
+        for events in ({10001, 10002}, {2, 3, 10001, 10002, 20000, 20001, 20002, 20003}):
+            ok, message = copilot.verdict(events)
+            self.assertTrue(ok)
+            self.assertEqual("SubTaskError" in message, 20000 in events)
+            self.assertIn("通关待核", message)
+        for events in ({10001}, {20000, 3}, {10001, 10000}, {10001, 10004},
+                       {10001, 0}, {0, 10002}, {1, 10002}, {10000, 10002}, {10004, 10002, 20000}):
+            ok, message = copilot.verdict(events)
+            self.assertFalse(ok)
+            self.assertIn(str(sorted(events)), message)
+
+    def test_monitor_probe_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"events.log"
+            path.touch()
+            mark = watch.cursor(path)
+            pre = b'append_callback | SubTaskError {"taskchain":"Copilot","first":["BattleStartPre"]}\n'
+            finish = b'append_callback | TaskChainCompleted {}\nappend_callback | AllTasksCompleted {}\n'
+            path.write_bytes(pre + finish)
+            result = watch.watch(path, mark, 0)
+            self.assertIn("队列结束", result)
+            self.assertIn("BattleStartPre", result)
+            path.write_bytes(pre + b'append_callback | TaskChainError {}\n' + finish)
+            self.assertIn("异常待核", watch.watch(path, mark, 0))
+            path.write_bytes(pre.replace(b"Copilot", b"Fight") + finish)
+            self.assertIn("异常待核", watch.watch(path, mark, 0))
 
     def test_stop_before_start(self):
         for reason in ("stone", "auto", "wrong_foreground", "connect", "append"):

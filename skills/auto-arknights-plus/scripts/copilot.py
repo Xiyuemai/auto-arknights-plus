@@ -115,6 +115,25 @@ def receipt(base, fingerprint, code=None):
     path.unlink()
 
 
+def verdict(events):
+    # 单关独立实例。BattleStartPre 可能先报 SubTaskError，随后由其他步骤完成任务链。
+    # 只判断任务链结束情况，不能从回调推断通关或星级。
+    if {0, 1, 10000, 10004} & events or 10002 not in events:
+        return False, f"任务链异常或未确认完成，核对现场，不自动重试。events={sorted(events)}"
+    note = "曾出现 SubTaskError。" if 20000 in events else ""
+    return True, note + "任务链结束，通关待核。检查游戏结算和任务页，不自动重试。"
+
+
+def save_result(base, events, completed):
+    # 只留最近一次执行状态，不写设备、账号、回调正文或游戏截图。
+    state = "任务链完成" if completed else "任务链异常或未确认完成"
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {state}，通关待核。events={sorted(events)}"
+    try:
+        (base / "last_result.txt").write_text(line + "\n", encoding="utf8")
+    except OSError:
+        print("未能写入本次摘要，请以本次输出和现场为准。", file=sys.stderr)
+
+
 def run_once(core, dev, option, params, events, limit=900):
     mode = touch_mode(dev)
     dev.require_game()
@@ -138,9 +157,10 @@ def run_once(core, dev, option, params, events, limit=900):
         if core.running():
             core.stop()
     time.sleep(.5)
-    if {0, 1, 10000, 10004, 20000} & events or 10002 not in events:
-        raise ValueError("任务回调异常或缺失，核对现场，不自动重试")
-    print("任务链结束，通关待核。检查游戏结算和任务页，不自动重试。")
+    ok, message = verdict(events.copy())
+    if not ok:
+        raise ValueError(message)
+    print(message)
 
 
 def main():
@@ -163,7 +183,8 @@ def main():
     title = " ".join(str((content.get("doc") or {}).get("title", "")).split())[:80]
     print(stage["code"], "突袭" if args.raid else stage["stageId"], f"maa://{args.id}",
           "难度待核" if uncertain else "难度标记相符", title)
-    print("重编当前队" if args.formation else "沿用当前队", " ".join(team)[:240],
+    print("重编当前队（需授权，未核编队）" if args.formation else "沿用当前队（未核编队）",
+          "请核对作业要求", " ".join(team)[:240],
           "动作", len(content["actions"]), find.checks(content))
     fingerprint = stamp(dev, stage, args.id, args.raid, args.formation, content)
     base = location().parent / "runs" / "copilot"
@@ -189,7 +210,12 @@ def main():
             with tempfile.TemporaryDirectory(dir=base) as folder:
                 path = Path(folder) / "copilot.json"
                 path.write_text(json.dumps(content, ensure_ascii=False, allow_nan=False), encoding="utf8")
-                run_once(core, dev, option, options(path, args.formation), events)
+                completed = False
+                try:
+                    run_once(core, dev, option, options(path, args.formation), events)
+                    completed = True
+                finally:
+                    save_result(base, events.copy(), completed)
         finally:
             del core
 
@@ -199,5 +225,5 @@ if __name__ == "__main__":
         main()
     except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError,
             subprocess.SubprocessError) as exc:
-        msg = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
+        msg = str(exc) if isinstance(exc, (ValueError, TimeoutError)) else type(exc).__name__
         sys.exit(f"暂停，检查画面和本机环境，不要盲目重试。{msg[:140]}")

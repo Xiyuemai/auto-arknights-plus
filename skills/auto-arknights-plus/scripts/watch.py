@@ -15,6 +15,7 @@ def watch(path, mark, seconds, pause=time.sleep):
     inode, offset = map(int, mark.split("-"))
     end = time.monotonic() + seconds
     completed = 0
+    warning = ""
     tail = b""
     while True:
         st = path.stat()
@@ -34,6 +35,11 @@ def watch(path, mark, seconds, pause=time.sleep):
             if not match:
                 continue
             event = match[1]
+            # 编队页预探测失败可能由 BattleStartAll 接续。其他异常仍提前提醒。
+            if (event == b"SubTaskError" and re.search(rb'"taskchain"\s*:\s*"Copilot"', line)
+                    and re.search(rb'"first"\s*:\s*\[\s*"BattleStartPre"\s*\]', line)):
+                warning = " 曾出现 BattleStartPre 探测错误"
+                continue
             if event in (b"TaskChainError", b"TaskChainStopped", b"InternalError", b"InitFailed",
                          b"SubTaskError") or re.search(
                     rb'"(?:what|task)"\s*:\s*"(?:Disconnect|Reconnecting|PrtsErrorConfirm|CopilotActionError|MissionFailed)"', line):
@@ -41,9 +47,9 @@ def watch(path, mark, seconds, pause=time.sleep):
             if event == b"TaskChainCompleted":
                 completed += 1
             if event == b"AllTasksCompleted":
-                return f"队列结束 已结束任务链{completed} 请核对结算"
+                return f"队列结束 已结束任务链{completed}{warning} 请核对结算"
         if time.monotonic() >= end:
-            return f"到时待核 已结束任务链{completed} 游标 {inode}-{offset-len(tail)}"
+            return f"到时待核 已结束任务链{completed}{warning} 游标 {inode}-{offset-len(tail)}"
         pause(min(5, max(0, end - time.monotonic())))
 
 
