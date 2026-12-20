@@ -29,17 +29,30 @@ class TestCapabilities(unittest.TestCase):
     def test_routes(self):
         self.assertEqual(route.route(True, True, True), "A")
         self.assertEqual(route.route(True, False, True), "B")
-        for tools in [(False, True, True), (False, False, True), (True, False, False)]:
-            self.assertEqual(route.route(*tools), "C")
-        self.assertIn("不操作", route.next_step("C", grouped([task()], "rerun")))
+        self.assertEqual(route.route(True, True, False), "A")
+        for tools in [(False, True, True), (False, False, True), (False, True, False),
+                      (False, False, False), (True, False, False)]:
+            self.assertIsNone(route.route(*tools))
+        with self.assertRaises(ValueError):
+            route.next_step(None, grouped([task()], "rerun"))
         for mode, state in (("new", "待打"), ("rerun", "无代理"), ("rerun", "代理失误")):
             items = grouped([task(state)], mode)
             self.assertIn("交接", route.next_step("B", items))
             self.assertIn("预览", route.next_step("A", items))
 
+    def test_unavailable_control_stops_before_planning(self):
+        for flags in ([], ["--desktop"], ["--adb"], ["--view"]):
+            args = ["route.py", *flags, "--tasks", "sample.csv", "--mode", "rerun"]
+            with patch.object(sys, "argv", args), patch("route.read_rows") as read, \
+                    patch("route.load") as load, self.assertRaises(SystemExit) as stop:
+                route.main()
+            self.assertTrue(stop.exception.code)
+            read.assert_not_called()
+            load.assert_not_called()
+
     def test_no_practice_on_complete(self):
         rows = [task("三星"), dict(关卡="次数", 难度="普通", 任务要求="累计", 结算="待打")]
-        for lane in "ABC":
+        for lane in ("A", "B"):
             self.assertIn("不试关", route.next_step(lane, grouped(rows, "rerun")))
             for state in ("待核", "未解锁", "作业失败"):
                 self.assertIn("不开战", route.next_step(lane, grouped([task(state)], "rerun")))

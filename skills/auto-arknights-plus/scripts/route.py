@@ -11,18 +11,18 @@ def route(view=False, desktop=False, adb=False):
         return "A"
     if view and adb:
         return "B"
-    return "C"
+    return None
 
 
 def next_step(lane, groups):
+    if lane not in ("A", "B"):
+        raise ValueError("没有可用的游戏操作路线")
     if groups is None:
         return "未核本期清单，不开战"
     if not groups["先试代理"] and not groups["找作业"]:
         if groups["核对现场"] or groups["先解锁"]:
             return "仅待核或未解锁，不开战"
         return "无通关缺项，不试关、不刷次数，领奖状态另核"
-    if lane == "C":
-        return "仅计划和查作业，不操作游戏"
     if groups["先试代理"]:
         return "复核未完成普通关、代理勾选×1、消耗和锁定编队"
     if lane == "B":
@@ -42,6 +42,9 @@ def main():
     if bool(args.tasks) != bool(args.mode):
         p.error("--tasks 与 --mode 必须一起提供")
     lane = route(args.view, args.desktop, args.adb)
+    if lane is None:
+        reason = "无法核实画面" if not args.view else "缺少桌面控制或 ADB 触控"
+        sys.exit(f"无法操作游戏，{reason}。仅查询时直接运行查询脚本。")
     groups = None
     if args.tasks:
         proxy = args.proxy or (load(location()) or {}).get("proxy", "first")
